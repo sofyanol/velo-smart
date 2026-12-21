@@ -1,0 +1,59 @@
+name: Velo Smart Release (Windows Single Installer)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            src-tauri -> target
+            src-tauri/otp-capture -> target
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Run Smart Capture Rust unit tests
+        run: cargo test --manifest-path src-tauri/otp-capture/Cargo.toml
+
+      - name: Build Velo Smart NSIS single installer
+        run: npx tauri build --bundles nsis
+
+      - name: Package single installer (VeloSmart-Setup.exe)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist-setup | Out-Null
+          $nsis = Get-ChildItem "src-tauri\target\release\bundle\nsis\*.exe" | Select-Object -First 1
+          if (-not $nsis) { throw "NSIS installer not found!" }
+          Copy-Item -Force $nsis.FullName "dist-setup\VeloSmart-Setup.exe"
+          Get-Item "dist-setup\VeloSmart-Setup.exe" | Select-Object FullName, Length
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: "✦ Velo Smart ${{ github.ref_name }}"
+          files: dist-setup/VeloSmart-Setup.exe
+          generate_release_notes: true
