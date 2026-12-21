@@ -1,189 +1,130 @@
 <p align="center">
-  <img src="assets/icon.png?v1" alt="Velo" width="200" height="200" style="border-radius: 24px;" />
+  <img src="assets/banner.jpg" alt="Velo Smart Hero Banner" width="100%" />
 </p>
 
-<h1 align="center">Velo</h1>
+<h1 align="center">✦ Velo Smart</h1>
 
 <p align="center">
-  <strong>Email at the speed of thought.</strong>
-</p>
-
-<p align="center">
-  A blazing-fast, keyboard-first desktop email client built with Tauri, React, and Rust.<br />
-  Local-first. Privacy-focused. AI-powered.
+  <strong>The blazing-fast Rust desktop email client supercharged with AI OTP Capture, a Floating Cursor Orb, smooth Unicode auto-typing, and safe activation link verification.</strong>
 </p>
 
 <p align="center">
-  <a href="#features">Features</a>&nbsp;&nbsp;&bull;&nbsp;&nbsp;
-  <a href="#installation">Installation</a>&nbsp;&nbsp;&bull;&nbsp;&nbsp;
-  <a href="docs/keyboard-shortcuts.md">Shortcuts</a>&nbsp;&nbsp;&bull;&nbsp;&nbsp;
-  <a href="docs/architecture.md">Architecture</a>&nbsp;&nbsp;&bull;&nbsp;&nbsp;
-  <a href="docs/development.md">Development</a>&nbsp;&nbsp;&bull;&nbsp;&nbsp;
-  <a href="CONTRIBUTING.md">Contributing</a>
+  <a href="https://github.com/sofyanol/velo-smart/releases/latest/download/VeloSmart-Setup.exe">
+    <img src="https://img.shields.io/badge/Download-VeloSmart--Setup.exe-6366f1?style=for-the-badge&logo=windows&logoColor=white" alt="Download Single Installer" />
+  </a>
+  <a href="https://github.com/sofyanol/velo-smart/releases/latest">
+    <img src="https://img.shields.io/github/v/release/sofyanol/velo-smart?style=for-the-badge&color=818cf8&label=Release" alt="Latest Release" />
+  </a>
+  <img src="https://img.shields.io/badge/Stack-Rust%20%2B%20Tauri%20v2%20%2B%20AI-0f172a?style=for-the-badge&logo=rust&logoColor=white" alt="Tech Stack" />
+  <a href="https://www.paypal.com/ncp/payment/HZXA4F94TEA2A">
+    <img src="https://img.shields.io/badge/Support-PayPal-0070ba?style=for-the-badge&logo=paypal&logoColor=white" alt="Support on PayPal" />
+  </a>
+  <a href="LICENSE">
+    <img src="https://img.shields.io/badge/License-Apache--2.0-10b981?style=for-the-badge" alt="License Apache-2.0" />
+  </a>
+</p>
+
+<p align="center">
+  <a href="#-quick-start-30-seconds">⬇ Download</a> •
+  <a href="#-why-velo-smart">✨ Why</a> •
+  <a href="#-visual-showcase">📸 Showcase</a> •
+  <a href="#-quick-start-30-seconds">🛠️ Quick Start</a> •
+  <a href="#-effortless-upstream-sync">🔄 Upstream Sync</a> •
+  <a href="#-support">☕ Support</a>
 </p>
 
 ---
 
+## ✨ Why Velo Smart?
+
+Built on top of the sleek open-source **[Velo](https://github.com/avihaymenahem/velo)** desktop email client, **✦ Velo Smart** keeps every feature you love about Velo while adding a cleanly isolated, **upgrade-proof Smart Verification Capture** engine right inside **one unified app**.
+
+| Feature | Traditional Email Clients | ✦ Velo Smart |
+| :--- | :--- | :--- |
+| **OTP Code Detection** | Manual copy-paste hunting through emails | Instant Arabic & English OTP capture (`٠١٢٣ → 0123`) |
+| **Multi-Box OTP Inputs** | `Ctrl+V` breaks across 6 separate boxes | Floating **Cursor Orb** + smooth `KEYEVENTF_UNICODE` auto-type |
+| **Focus Safety** | Notification popups steal focus or blind-type | `WS_EX_NOACTIVATE` Cursor Orb never steals focus |
+| **Activation Link Buttons** | Hidden inside HTML boxes, risky one-click opens | Extracts styled HTML button boxes + **mandatory domain safety modal** |
+| **AI Provider Choice** | Locked to one cloud or no AI at all | Unified **OpenAI · Gemini · Claude · OpenRouter · Ollama (Local)** |
+| **Clipboard Privacy** | Codes linger in `Win+V` & cloud clipboard | Excluded from history/cloud + configurable auto-clear timer |
+| **Micro-Sounds** | Harsh OS beeps | Pure-Rust synthesized **Modern Glass** & **Soft Warm** chimes |
+| **Future App Updates** | Forks rot and break on upstream releases | **95%+ isolated crate** — merge upstream in seconds |
+
+---
+
+## 📸 Visual Showcase
+
+### 1. Floating Cursor Orb + Smooth Unicode Auto-Type
+When a verification email arrives, a translucent glass **Cursor Orb** pops up gently beside your mouse cursor — matching Velo's live light/dark theme tokens automatically. One click smoothly injects every digit into the focused input field (even across 6 separate boxes and regardless of Arabic/English keyboard layout), then flashes a subtle confirmation checkmark.
+
 <p align="center">
-  <img width="1920" height="1032" alt="Screenshot 2026-02-17 223320" src="https://github.com/user-attachments/assets/dd096d15-4c1e-438c-99f9-c38b50a8a437" />
+  <img src="assets/showcase-orb.jpg" alt="Floating Cursor Orb and Animated Auto-Type Showcase" width="100%" />
+</p>
+
+### 2. Safe HTML Button Link Verification
+Verification emails often hide activation links inside styled HTML buttons (`Verify Email`, `تأكيد البريد الإلكتروني`). Velo Smart extracts the button label, checks sender-vs-link domain mismatches and insecure `http://` links, and **never opens the site directly** — it opens a clean confirmation dialog with **Cancel (Safe)** as the default action so accidental sign-ups triggered by someone else are never confirmed.
+
+<p align="center">
+  <img src="assets/showcase-safety.jpg" alt="Safe Activation Link Confirmation Modal Showcase" width="100%" />
 </p>
 
 ---
 
-## Why Velo?
+## 🧠 Everything in One Place: `Settings → Smart Capture`
 
-Most email clients are slow, bloated, or send your data to someone else's server. Velo is different:
-
-- **Local-first** -- Your emails live in a local SQLite database. No middleman servers. Read your mail offline.
-- **Keyboard-driven** -- Superhuman-inspired shortcuts let you fly through your inbox without touching the mouse.
-- **AI-enhanced** -- Summarize threads, generate replies, and search your inbox in natural language -- with your choice of AI provider.
-- **Native performance** -- Rust backend via Tauri v2. Small binary, low memory, instant startup.
-- **Private by default** -- Remote images blocked, HTML sanitized, emails rendered in sandboxed iframes. Your data stays on your machine.
+* **Interactive Test Playground:** Test Arabic OTP (`٤٨٢٩١٠`), English OTP (`739412`), HTML Button Box Links, or your own pasted text/HTML — **without connecting an email account first**.
+* **Unified AI API Setup:** Pick **Hybrid (Smart & Private)**, **AI Only**, or **Local Only (Offline)** with presets for **OpenAI**, **Google Gemini**, **Anthropic Claude**, **OpenRouter**, **Ollama (100% Local)**, or any OpenAI-compatible server. Keys are stored securely in **Windows Credential Manager**.
+* **Screen-Share Privacy Mode:** Hide code digits (`••••••`) inside notifications and the Cursor Orb while presenting or streaming.
+* **Ephemeral 15-Minute History:** Recover any recent code or review any recent link strictly from memory (never written to disk).
+* **Built-In Silent Auto-Updater:** Checks GitHub Releases once on startup (5s delay) and hourly when idle, downloads safely to `.tmp`, and applies updates cleanly with `/S`.
 
 ---
 
-## Features
+## 🛠️ Quick Start (30 Seconds)
 
-### Email
-
-- Multi-account support: Gmail (API) and IMAP/SMTP (Outlook, Yahoo, iCloud, Fastmail, and more) with instant switching
-- Threaded conversations with collapsible messages
-- Full-text search with Gmail-style operators (`from:`, `to:`, `subject:`, `has:attachment`, `label:`, etc.)
-- Command palette (`/` or `Ctrl+K`) for quick actions
-- Drag-and-drop labels, multi-select, pin threads, mute threads, context menus
-- Split inbox with category tabs (Primary, Updates, Promotions, Social, Newsletters)
-- Inline reply, contact sidebar with Gravatar
-
-### Composer
-
-- TipTap v3 rich text editor (bold, italic, lists, code, links, images)
-- Undo send, schedule send, auto-save drafts
-- Multiple signatures, reusable templates with variables
-- Send-as email aliases with from-address selector
-- Drag-and-drop attachments with inline preview
-- Frequency-ranked contact autocomplete
-
-### Smart Inbox
-
-- Snooze threads with presets or custom date/time
-- Filters to auto-label, archive, trash, star, or mark read
-- AI + rule-based auto-categorization (Primary, Updates, Promotions, Social, Newsletters)
-- One-click unsubscribe (RFC 8058) and subscription manager
-- Newsletter bundling with delivery schedules
-- Smart folders / saved searches with dynamic query tokens
-- Quick steps -- custom action chains for batch thread processing
-- Follow-up reminders when you haven't received a reply
-
-### AI
-
-Three providers with selectable models -- choose one or mix and match:
-
-| Provider | Models |
-|----------|--------|
-| **Anthropic Claude** | Haiku 4.5, Sonnet 4, Opus 4 |
-| **OpenAI** | GPT-4o Mini, GPT-4o, GPT-4.1 Nano, GPT-4.1 Mini, GPT-4.1 |
-| **Google Gemini** | 2.5 Flash, 2.5 Pro |
-
-Thread summaries, smart reply suggestions, AI compose & reply, text transform (improve/shorten/formalize), Ask My Inbox (natural language search). Pick which model to use per provider in Settings. All results cached locally.
-
-### Calendar
-
-Google Calendar sync with month, week, and day views. Create events without leaving Velo.
-
-### UI & Design
-
-- Glassmorphism with animated gradient background
-- Dark / light / system theme with 8 accent color presets
-- Flexible reading pane (right, bottom, hidden), resizable panels
-- Configurable density and font scaling
-- Pop-out thread windows, custom titlebar, splash screen
-- System tray with taskbar badge count
-
-### Privacy & Security
-
-- OAuth PKCE for Gmail -- no client secret, no backend servers
-- Encrypted password/app-password storage for IMAP accounts (AES-256-GCM)
-- Remote image blocking with per-sender allowlist
-- Phishing link detection with 10 heuristic scoring rules
-- SPF/DKIM/DMARC authentication display with badges and warnings
-- DOMPurify + sandboxed iframe rendering
-- AES-256-GCM encrypted token storage
-
-### System Integration
-
-- `mailto:` deep links, global compose shortcut
-- Autostart (hidden in tray), single instance
-- [Customizable keyboard shortcuts](docs/keyboard-shortcuts.md)
+1. **Download** the single Windows installer: **[`VeloSmart-Setup.exe`](https://github.com/sofyanol/velo-smart/releases/latest/download/VeloSmart-Setup.exe)**.
+2. **Run** `VeloSmart-Setup.exe` (lightweight per-user install, full UniGetUI / WinGet icon & version metadata, silent `/S` support).
+3. **Open `Settings → Smart Capture`** and click **`Simulate incoming email (3s)`** in the Interactive Test Playground to experience the Floating Cursor Orb right away!
 
 ---
 
-## Installation
+## 🧩 Plug Into Any Email Client (`otp-capture` Crate)
 
-Download the latest release for your platform:
+The entire Smart Verification Capture engine lives in the standalone, zero-UI-dependency **[`src-tauri/otp-capture`](src-tauri/otp-capture/README.md)** crate. You can embed it into **any** Rust email client (Tauri, Slint, Qt/QML, Iced, egui, or a headless IMAP sync daemon) in under 20 lines of code by implementing the **`OtpHostAdapter`** trait (`live_theme`, `on_review_link`, `on_toast`).
 
-**[Download Velo](https://github.com/avihaymenahem/velo/releases/latest)** -- Windows `.msi` / `.exe` &nbsp;&bull;&nbsp; macOS `.dmg` &nbsp;&bull;&nbsp; Linux `.deb` / `.AppImage`
+See [`src-tauri/otp-capture/README.md`](src-tauri/otp-capture/README.md) for the complete drop-in integration guide.
 
-No build tools or programming knowledge required -- just download, install, and run.
+---
 
-### Account setup
+## 🔄 Effortless Upstream Sync
 
-**Gmail:** Create OAuth credentials in [Google Cloud Console](https://console.cloud.google.com/) (enable Gmail API + Calendar API), then enter your Client ID in Velo's Settings. No client secret needed (PKCE).
+Smart Verification Capture lives in isolated modules so pulling new features and fixes from [`avihaymenahem/velo`](https://github.com/avihaymenahem/velo) stays fast and conflict-free:
 
-**IMAP/SMTP:** Click "Add IMAP Account" in the account switcher. Enter your email and password -- Velo auto-discovers server settings for popular providers (Outlook, Yahoo, iCloud, Fastmail, etc.). For other providers, enter IMAP/SMTP server details manually. No Google Cloud project needed.
+* **`src-tauri/otp-capture/`** — Standalone Rust engine (HTML extractor, multilingual analyzer, AI client, WAV synthesizer, `SendInput` auto-typer, Win32 layered Cursor Orb, secret clipboard, auto-updater).
+* **`src-tauri/src/otp_capture_commands.rs`** — Thin Tauri command bridge.
+* **`src/otp-capture/`** — React UI inheriting Velo's live CSS theme tokens automatically.
 
-**AI (optional):** Add an API key for [Anthropic](https://console.anthropic.com/), [OpenAI](https://platform.openai.com/), or [Google Gemini](https://aistudio.google.com/) in Settings. Then select which model to use for each provider.
+To pull the latest upstream updates and verify everything still builds cleanly:
 
-### Building from source
-
-For developers who want to build Velo themselves or contribute:
-
-```bash
-git clone https://github.com/avihaymenahem/velo.git
-cd velo
-npm install
-npm run tauri dev
+```powershell
+.\scripts\sync-upstream.ps1
 ```
 
-**Prerequisites:** [Node.js](https://nodejs.org/) v18+, [Rust](https://www.rust-lang.org/tools/install), [Tauri v2 deps](https://v2.tauri.app/start/prerequisites/)
-
-See [Development Guide](docs/development.md) for all commands, testing, and build instructions.
-
 ---
 
-## Tech Stack
+## ☕ Support
 
-| | |
-|--|--|
-| **Framework** | Tauri v2 (Rust) + React 19 + TypeScript |
-| **Styling** | Tailwind CSS v4 |
-| **State** | Zustand 5 (8 stores) |
-| **Editor** | TipTap v3 |
-| **Email** | Gmail API, IMAP/SMTP (via async-imap + lettre in Rust) |
-| **Database** | SQLite + FTS5 (33 tables) |
-| **AI** | Claude, GPT, Gemini |
-| **Testing** | Vitest + Testing Library |
+If **✦ Velo Smart** saves you time every day, consider supporting its development:
 
-See [Architecture](docs/architecture.md) for detailed design, data flow, and project structure.
-
----
-
-## Building
-
-```bash
-npm run tauri build
-```
-
-**Windows** `.msi` / `.exe` &nbsp;&bull;&nbsp; **macOS** `.dmg` / `.app` &nbsp;&bull;&nbsp; **Linux** `.deb` / `.AppImage`
-
----
-
-## License
-
-[Apache-2.0](LICENSE)
-
----
-
-<p align="center">
-  Built with Rust and React.<br />
-  Made by <a href="https://github.com/avihaymenahem">Avihay</a>.
+<p align="left">
+  <a href="https://www.paypal.com/ncp/payment/HZXA4F94TEA2A">
+    <img src="https://img.shields.io/badge/Support%20on-PayPal-0070ba?style=for-the-badge&logo=paypal&logoColor=white" alt="Support on PayPal" />
+  </a>
 </p>
+
+---
+
+## 📄 Attribution & License
+
+**✦ Velo Smart** is an enhanced fork of **[Velo](https://github.com/avihaymenahem/velo)** by Avihay Menahem and contributors, maintained independently by **sofyanol**.  
+Licensed under the **Apache License 2.0** — see [LICENSE](LICENSE) for details.

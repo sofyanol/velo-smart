@@ -6,6 +6,7 @@ import { upsertMessage } from "../db/messages";
 import { upsertAttachment } from "../db/attachments";
 import { updateAccountSyncState } from "../db/accounts";
 import { shouldNotifyForMessage, queueNewEmailNotification } from "../notifications/notificationManager";
+import { handleIncomingEmailForOtp } from "@/otp-capture/bridge";
 import { applyFiltersToMessages } from "../filters/filterEngine";
 import { getSetting } from "../db/settings";
 import { getMutedThreadIds } from "../db/threads";
@@ -413,6 +414,18 @@ export async function deltaSync(
             import("@/services/smartLabels/smartLabelManager")
               .then(({ applySmartLabelsToMessages }) => applySmartLabelsToMessages(accountId, newMessages))
               .catch((err) => console.error("Smart label error:", err));
+
+            // Smart Verification Capture (fire-and-forget, non-blocking)
+            for (const msg of newMessages) {
+              handleIncomingEmailForOtp({
+                id: msg.id,
+                senderName: msg.fromName ?? "",
+                senderEmail: msg.fromAddress ?? "",
+                subject: msg.subject ?? "",
+                textBody: msg.bodyText,
+                htmlBody: msg.bodyHtml,
+              });
+            }
           }
         } catch (err) {
           console.error(`Failed to re-sync thread ${threadId}:`, err);

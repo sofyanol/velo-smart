@@ -24,6 +24,7 @@ import {
   UserCircle,
   Keyboard,
   Sparkles,
+  KeyRound,
   Check,
   Mail,
   Info,
@@ -46,6 +47,7 @@ import { SubscriptionManager } from "./SubscriptionManager";
 import { SmartFolderEditor } from "./SmartFolderEditor";
 import { QuickStepEditor } from "./QuickStepEditor";
 import { SmartLabelEditor } from "./SmartLabelEditor";
+import { SmartCaptureSettings } from "@/otp-capture/SmartCaptureSettings";
 import { SHORTCUTS, getDefaultKeyMap } from "@/constants/shortcuts";
 import { useShortcutStore } from "@/stores/shortcutStore";
 import { COLOR_THEMES } from "@/constants/themes";
@@ -61,7 +63,7 @@ import { Button } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/TextField";
 import appIcon from "@/assets/icon.png";
 
-type SettingsTab = "general" | "notifications" | "composing" | "mail-rules" | "people" | "accounts" | "shortcuts" | "ai" | "about";
+type SettingsTab = "general" | "notifications" | "composing" | "mail-rules" | "people" | "accounts" | "shortcuts" | "ai" | "smart-capture" | "about";
 
 const tabs: { id: SettingsTab; label: string; icon: LucideIcon }[] = [
   { id: "general", label: "General", icon: Settings },
@@ -72,6 +74,7 @@ const tabs: { id: SettingsTab; label: string; icon: LucideIcon }[] = [
   { id: "accounts", label: "Accounts", icon: UserCircle },
   { id: "shortcuts", label: "Shortcuts", icon: Keyboard },
   { id: "ai", label: "AI", icon: Sparkles },
+  { id: "smart-capture", label: "Smart Capture", icon: KeyRound },
   { id: "about", label: "About", icon: Info },
 ];
 
@@ -1390,6 +1393,8 @@ export function SettingsPage() {
                   </Section>
                 </>
               )}
+
+              {activeTab === "smart-capture" && <SmartCaptureSettings />}
 
               {activeTab === "about" && (
                 <>

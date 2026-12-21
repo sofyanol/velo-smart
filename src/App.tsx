@@ -67,6 +67,9 @@ import { getIncompleteTaskCount } from "./services/db/tasks";
 import { useTaskStore } from "./stores/taskStore";
 import { ContextMenuPortal } from "./components/ui/ContextMenuPortal";
 import { MoveToFolderDialog } from "./components/email/MoveToFolderDialog";
+import { OtpLinkConfirmModal } from "./otp-capture/OtpLinkConfirmModal";
+import { subscribeOtpEvents } from "./otp-capture/bridge";
+import type { LinkConfirmPayload } from "./otp-capture/types";
 import { OfflineBanner } from "./components/ui/OfflineBanner";
 import { UpdateToast } from "./components/ui/UpdateToast";
 import { ErrorBoundary } from "./components/ui/ErrorBoundary";
@@ -107,6 +110,7 @@ export default function App() {
   const [showShortcutsHelp, setShowShortcutsHelp] = useState(false);
   const [showAskInbox, setShowAskInbox] = useState(false);
   const [moveToFolderState, setMoveToFolderState] = useState<{ open: boolean; threadIds: string[] }>({ open: false, threadIds: [] });
+  const [otpLinkConfirm, setOtpLinkConfirm] = useState<LinkConfirmPayload | null>(null);
   const deepLinkCleanupRef = useRef<(() => void) | undefined>(undefined);
 
   // Sync bridge: router state → Zustand stores (temporary)
@@ -182,6 +186,26 @@ export default function App() {
       }).then((fn) => { unlisten = fn; });
     });
     return () => { unlisten?.(); };
+  }, []);
+
+  // Smart Verification Capture events (safe link confirmation & native toast notifications)
+  useEffect(() => {
+    let cleanupOtp: (() => void) | undefined;
+    let cleanupToast: (() => void) | undefined;
+    subscribeOtpEvents({ onReviewLink: setOtpLinkConfirm }).then((fn) => {
+      cleanupOtp = fn;
+    });
+    import("@tauri-apps/api/event").then(({ listen }) => {
+      listen<{ title: string; body: string }>("otp:toast", (ev) => {
+        import("@tauri-apps/plugin-notification").then(({ sendNotification }) => {
+          sendNotification({ title: ev.payload.title, body: ev.payload.body });
+        }).catch(() => {});
+      }).then((fn) => { cleanupToast = fn; });
+    });
+    return () => {
+      cleanupOtp?.();
+      cleanupToast?.();
+    };
   }, []);
 
   // Initialize database, load accounts, start sync
@@ -607,6 +631,10 @@ export default function App() {
         isOpen={moveToFolderState.open}
         threadIds={moveToFolderState.threadIds}
         onClose={() => setMoveToFolderState({ open: false, threadIds: [] })}
+      />
+      <OtpLinkConfirmModal
+        payload={otpLinkConfirm}
+        onClose={() => setOtpLinkConfirm(null)}
       />
     </div>
   );

@@ -9,6 +9,7 @@ use tauri_plugin_autostart::MacosLauncher;
 mod commands;
 mod imap;
 mod oauth;
+mod otp_capture_commands;
 mod smtp;
 
 #[tauri::command]
@@ -112,6 +113,22 @@ pub fn run() {
             commands::imap_delta_check,
             commands::smtp_send_email,
             commands::smtp_test_connection,
+            otp_capture_commands::otp_get_config,
+            otp_capture_commands::otp_save_config,
+            otp_capture_commands::otp_has_api_key,
+            otp_capture_commands::otp_save_api_key,
+            otp_capture_commands::otp_clear_api_key,
+            otp_capture_commands::otp_test_api_connection,
+            otp_capture_commands::otp_preview_sound,
+            otp_capture_commands::otp_get_history,
+            otp_capture_commands::otp_clear_history,
+            otp_capture_commands::otp_copy_code,
+            otp_capture_commands::otp_auto_type_code,
+            otp_capture_commands::otp_review_link,
+            otp_capture_commands::otp_process_email,
+            otp_capture_commands::otp_simulate_mock,
+            otp_capture_commands::otp_check_updates,
+            otp_capture_commands::otp_install_update,
         ])
         .setup(|app| {
             {
@@ -243,6 +260,9 @@ pub fn run() {
                     let _ = splash.close();
                 }
             }
+
+            // Start Velo Smart silent periodic update checker (5s delay, then every 60m)
+            otp_capture_commands::start_periodic_update_checker(app.handle().clone());
 
             Ok(())
         })
