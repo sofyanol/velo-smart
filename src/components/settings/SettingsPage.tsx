@@ -215,9 +215,9 @@ export function SettingsPage() {
         setAutoArchiveCategories(new Set(autoArchive.split(",").map((s) => s.trim()).filter(Boolean)));
       }
 
-      // Load smart notification settings
+      // Load smart notification settings (default false = notify for all inbox emails)
       const smartNotif = await getSetting("smart_notifications");
-      setSmartNotifications(smartNotif !== "false");
+      setSmartNotifications(smartNotif === "true");
       const notifCats = await getSetting("notify_categories");
       if (notifCats) {
         setNotifyCategories(new Set(notifCats.split(",").map((s) => s.trim()).filter(Boolean)));
@@ -251,6 +251,8 @@ export function SettingsPage() {
     const newVal = !notificationsEnabled;
     setNotificationsEnabled(newVal);
     await setSetting("notifications_enabled", newVal ? "true" : "false");
+    const { setNotificationsEnabled: applyNotifState } = await import("@/services/notifications/notificationManager");
+    await applyNotifState(newVal);
   }, [notificationsEnabled]);
 
   const handleUndoDelayChange = useCallback(async (value: string) => {
@@ -621,9 +623,26 @@ export function SettingsPage() {
                   <Section title="Notifications">
                     <ToggleRow
                       label="Enable notifications"
+                      description="Receive instant desktop alerts when new emails arrive (including when minimized to tray)"
                       checked={notificationsEnabled}
                       onToggle={handleNotificationsToggle}
                     />
+                    <div className="flex items-center justify-between py-2">
+                      <div>
+                        <div className="text-sm text-text-primary">Test desktop notification</div>
+                        <div className="text-xs text-text-tertiary">Verify Windows notification banners are enabled for Velo</div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const { sendTestNotification } = await import("@/services/notifications/notificationManager");
+                          await sendTestNotification();
+                        }}
+                        className="px-3 py-1.5 text-xs font-medium rounded-md bg-accent/15 text-accent border border-accent/30 hover:bg-accent/25 transition-colors"
+                      >
+                        Send Test
+                      </button>
+                    </div>
                     <ToggleRow
                       label="Smart notifications"
                       description="Only notify for selected categories and VIP senders"

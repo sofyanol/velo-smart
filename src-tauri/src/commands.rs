@@ -1,4 +1,5 @@
 use crate::imap::client as imap_client;
+use crate::imap::idle as imap_idle;
 use crate::imap::types::{
     DeltaCheckRequest, DeltaCheckResult, ImapConfig, ImapFetchResult, ImapFolder,
     ImapFolderSearchResult, ImapFolderStatus, ImapFolderSyncResult, ImapMessage,
@@ -284,6 +285,28 @@ pub async fn imap_delta_check(
     let results = imap_client::delta_check_folders(&mut session, &folders).await?;
     let _ = session.logout().await;
     Ok(results)
+}
+
+#[tauri::command]
+pub fn imap_start_idle(
+    app: tauri::AppHandle,
+    account_id: String,
+    config: ImapConfig,
+) -> Result<(), String> {
+    imap_idle::start_watcher(app, account_id, config);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn imap_stop_idle(account_id: String) -> Result<(), String> {
+    imap_idle::stop_watcher(&account_id);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn imap_stop_all_idle() -> Result<(), String> {
+    imap_idle::stop_all_watchers();
+    Ok(())
 }
 
 // ---------- SMTP commands ----------

@@ -12,14 +12,21 @@ mod oauth;
 mod otp_capture_commands;
 mod smtp;
 
+fn started_hidden() -> bool {
+    std::env::args().any(|a| a == "--hidden")
+}
+
 #[tauri::command]
 fn close_splashscreen(app: tauri::AppHandle) {
     if let Some(w) = app.get_webview_window("splashscreen") {
         let _ = w.close();
     }
-    if let Some(w) = app.get_webview_window("main") {
-        let _ = w.show();
-        let _ = w.set_focus();
+    // When started with --hidden (Windows autostart), stay quietly in the system tray
+    if !started_hidden() {
+        if let Some(w) = app.get_webview_window("main") {
+            let _ = w.show();
+            let _ = w.set_focus();
+        }
     }
 }
 
@@ -50,14 +57,21 @@ fn open_devtools(app: tauri::AppHandle) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    // Set explicit AUMID on Windows so toast notifications show "Velo"
-    // instead of "Windows PowerShell"
+    // Set explicit AUMID on Windows and prevent WebView2 from throttling timers/sync when minimized.
     #[cfg(windows)]
     {
         use windows::core::w;
         use windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
         unsafe {
             let _ = SetCurrentProcessExplicitAppUserModelID(w!("com.velomail.app"));
+        }
+        let extra = "--disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-renderer-backgrounding";
+        let merged = match std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS") {
+            Ok(existing) if !existing.trim().is_empty() => format!("{existing} {extra}"),
+            _ => extra.to_owned(),
+        };
+        unsafe {
+            std::env::set_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", merged);
         }
     }
 
@@ -111,6 +125,9 @@ pub fn run() {
             commands::imap_sync_folder,
             commands::imap_raw_fetch_diagnostic,
             commands::imap_delta_check,
+            commands::imap_start_idle,
+            commands::imap_stop_idle,
+            commands::imap_stop_all_idle,
             commands::smtp_send_email,
             commands::smtp_test_connection,
             otp_capture_commands::otp_get_config,
@@ -177,6 +194,7 @@ pub fn run() {
                             }
                         }
                         "quit" => {
+                            imap::idle::stop_all_watchers();
                             app.exit(0);
                         }
                         _ => {}
@@ -250,19 +268,24 @@ pub fn run() {
                 }
             }
 
-            // Start hidden in tray if launched with --hidden (autostart)
-            if std::env::args().any(|a| a == "--hidden") {
+            // Start hidden in tray if launched with --hidden (autostart);
+            // otherwise show the splashscreen while the main window initializes.
+            if started_hidden() {
                 if let Some(window) = app.get_webview_window("main") {
                     let _ = window.hide();
                 }
-                // Also close splash screen when starting hidden
                 if let Some(splash) = app.get_webview_window("splashscreen") {
                     let _ = splash.close();
                 }
+            } else if let Some(splash) = app.get_webview_window("splashscreen") {
+                let _ = splash.show();
             }
 
             // Start Velo Smart silent periodic update checker (5s delay, then every 60m)
             otp_capture_commands::start_periodic_update_checker(app.handle().clone());
+
+            // Keep background sync firing reliably even when minimized or hidden in tray
+            otp_capture_commands::start_background_sync_heartbeat(app.handle().clone());
 
             Ok(())
         })

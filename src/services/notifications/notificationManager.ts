@@ -13,6 +13,7 @@ import { normalizeEmail } from "@/utils/emailUtils";
 
 let initialized = false;
 let notificationsEnabled = true;
+let actionTypesSupported = false;
 
 interface NotificationContext {
   threadId?: string;
@@ -23,6 +24,67 @@ interface NotificationContext {
 
 let lastNotificationContext: NotificationContext | null = null;
 const recentContexts = new Map<string, NotificationContext>();
+
+async function ensurePermission(): Promise<boolean> {
+  let granted = await isPermissionGranted();
+  if (!granted) {
+    const permission = await requestPermission();
+    granted = permission === "granted";
+  }
+  return granted;
+}
+
+function buildNotificationPayload(
+  title: string,
+  body: string,
+  actionTypeId?: "default" | "email",
+): { title: string; body: string; actionTypeId?: string } {
+  if (actionTypesSupported && actionTypeId) {
+    return { title, body, actionTypeId };
+  }
+  return { title, body };
+}
+
+/**
+ * Update the in-memory notifications toggle immediately when changed in Settings.
+ */
+export async function setNotificationsEnabled(enabled: boolean): Promise<void> {
+  if (!enabled) {
+    notificationsEnabled = false;
+    return;
+  }
+  try {
+    const granted = await ensurePermission();
+    notificationsEnabled = granted;
+  } catch (err) {
+    console.error("[notifications] Failed to verify notification permission:", err);
+    notificationsEnabled = true;
+  }
+}
+
+/**
+ * Send a test desktop notification immediately so the user can verify OS alerts work.
+ */
+export async function sendTestNotification(): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const granted = await ensurePermission();
+    if (!granted) {
+      return { ok: false, error: "Notification permission was denied by Windows." };
+    }
+    sendNotification(
+      buildNotificationPayload(
+        "Velo",
+        "Real-time email notifications are active!",
+        "default",
+      ),
+    );
+    return { ok: true };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[notifications] Test notification failed:", msg);
+    return { ok: false, error: msg };
+  }
+}
 
 async function showAndFocusMainWindow(): Promise<void> {
   const mainWindow = await WebviewWindow.getByLabel("main");
@@ -44,18 +106,17 @@ export async function initNotifications(): Promise<void> {
 
   if (!notificationsEnabled) return;
 
-  let granted = await isPermissionGranted();
-  if (!granted) {
-    const permission = await requestPermission();
-    granted = permission === "granted";
+  try {
+    const granted = await ensurePermission();
+    if (!granted) {
+      notificationsEnabled = false;
+      return;
+    }
+  } catch (err) {
+    console.warn("[notifications] Permission check failed, continuing:", err);
   }
 
-  if (!granted) {
-    notificationsEnabled = false;
-    return;
-  }
-
-  // Register action types and handlers (not available on all platforms)
+  // Register action types and handlers (not available on all platforms, e.g. Windows)
   try {
     await registerActionTypes([
       {
@@ -70,6 +131,7 @@ export async function initNotifications(): Promise<void> {
         ],
       },
     ]);
+    actionTypesSupported = true;
 
     await onAction(async (event) => {
       const actionId = event.actionTypeId;
@@ -104,9 +166,13 @@ export async function initNotifications(): Promise<void> {
 
 /**
  * Show a notification for new emails.
- * Batches notifications to avoid spam during sync.
+ * Uses a short 350ms micro-batch window so single emails notify almost instantly
+ * while multi-email bursts coalesce cleanly without spamming.
  */
 let pendingCount = 0;
+let pendingLastFrom = "";
+let pendingLastSubject = "";
+let pendingLastSnippet = "";
 let notifyTimer: ReturnType<typeof setTimeout> | null = null;
 
 export function queueNewEmailNotification(
@@ -115,35 +181,52 @@ export function queueNewEmailNotification(
   threadId?: string,
   accountId?: string,
   fromAddress?: string,
+  snippet?: string,
 ): void {
   if (!notificationsEnabled) return;
 
   pendingCount++;
+  pendingLastFrom = from;
+  pendingLastSubject = subject;
+  pendingLastSnippet = snippet?.trim() ?? "";
 
   // Store context for action handling
   const ctx = { threadId, accountId, fromAddress, subject };
   lastNotificationContext = ctx;
   if (threadId) recentContexts.set(threadId, ctx);
 
-  // Debounce: wait 2s before showing, to batch during sync
+  // Micro-batch: 350ms feels instant for 1 email while coalescing simultaneous arrivals
   if (notifyTimer) clearTimeout(notifyTimer);
   notifyTimer = setTimeout(() => {
-    if (pendingCount === 1) {
-      sendNotification({
-        title: from,
-        body: subject || "(No subject)",
-        actionTypeId: "email",
-      });
-    } else if (pendingCount > 1) {
-      sendNotification({
-        title: "Velo",
-        body: `${pendingCount} new emails`,
-        actionTypeId: "email",
-      });
-    }
+    const count = pendingCount;
+    const titleFrom = pendingLastFrom;
+    const subj = pendingLastSubject || "(No subject)";
+    const preview = pendingLastSnippet;
     pendingCount = 0;
+    pendingLastFrom = "";
+    pendingLastSubject = "";
+    pendingLastSnippet = "";
     notifyTimer = null;
-  }, 2000);
+
+    try {
+      if (count === 1) {
+        const body = preview
+          ? `${subj}\n${preview.slice(0, 120)}`
+          : subj;
+        sendNotification(buildNotificationPayload(titleFrom, body, "email"));
+      } else if (count > 1) {
+        sendNotification(
+          buildNotificationPayload(
+            `Velo (${count} new emails)`,
+            `${titleFrom}: ${subj}`,
+            "email",
+          ),
+        );
+      }
+    } catch (err) {
+      console.error("[notifications] Failed to send email notification:", err);
+    }
+  }, 350);
 }
 
 /**
@@ -175,11 +258,13 @@ export function notifyFollowUpDue(
   const ctx = { threadId, accountId, subject };
   lastNotificationContext = ctx;
   if (threadId) recentContexts.set(threadId, ctx);
-  sendNotification({
-    title: "Follow up needed",
-    body: subject || "(No subject)",
-    actionTypeId: "email",
-  });
+  try {
+    sendNotification(
+      buildNotificationPayload("Follow up needed", subject || "(No subject)", "email"),
+    );
+  } catch (err) {
+    console.error("[notifications] Failed to send follow-up notification:", err);
+  }
 }
 
 /**
@@ -187,9 +272,11 @@ export function notifyFollowUpDue(
  */
 export function notifySnoozeReturn(subject: string): void {
   if (!notificationsEnabled) return;
-  sendNotification({
-    title: "Snoozed email returned",
-    body: subject || "(No subject)",
-    actionTypeId: "default",
-  });
+  try {
+    sendNotification(
+      buildNotificationPayload("Snoozed email returned", subject || "(No subject)", "default"),
+    );
+  } catch (err) {
+    console.error("[notifications] Failed to send snooze notification:", err);
+  }
 }

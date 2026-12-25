@@ -301,39 +301,8 @@ fn execute_capture_actions(
         );
     }
 
-    // 4. Native desktop notification via Tauri notification plugin.
+    // 4. Notify the UI history panel only (no Windows PowerShell toast popup).
     let _ = app.emit("otp:history-updated", ());
-    let notif_title = if let Some(code) = &cap.code {
-        let shown = if cfg.privacy_screen_share_mode {
-            "••••••"
-        } else {
-            code.as_str()
-        };
-        format!(
-            "{}{} — {}",
-            if cap.risk_level == RiskLevel::Suspicious { "⚠ " } else { "" },
-            cap.service_name,
-            shown
-        )
-    } else {
-        format!("{} — Activation Link", cap.service_name)
-    };
-    let notif_body = if cap.code.is_some() {
-        match cfg.code_action {
-            CodeAction::AutoCopy => "Copied securely to clipboard.".to_owned(),
-            CodeAction::CopyOnClick => "Click Smart Capture or Cursor Orb to copy.".to_owned(),
-            CodeAction::AutoType => "Ready for auto-type.".to_owned(),
-        }
-    } else {
-        format!(
-            "Domain: {} — Review before opening.",
-            cap.activation_domain.as_deref().unwrap_or("link")
-        )
-    };
-    let _ = app.emit(
-        "otp:toast",
-        serde_json::json!({ "title": notif_title, "body": notif_body }),
-    );
 }
 
 #[tauri::command]
@@ -575,6 +544,21 @@ pub fn start_periodic_update_checker(app: AppHandle) {
                     tokio::time::sleep(Duration::from_secs(60 * 60)).await;
                 }
             });
+        })
+        .ok();
+}
+
+/// Emits a lightweight native heartbeat every 6 seconds so background email sync
+/// keeps running reliably even when WebView2 is minimized or hidden in the system tray.
+pub fn start_background_sync_heartbeat(app: AppHandle) {
+    std::thread::Builder::new()
+        .name("velo-bg-sync-heartbeat".into())
+        .spawn(move || {
+            std::thread::sleep(Duration::from_secs(8));
+            loop {
+                let _ = app.emit("velo:background-sync-tick", ());
+                std::thread::sleep(Duration::from_secs(6));
+            }
         })
         .ok();
 }

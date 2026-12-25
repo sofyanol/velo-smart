@@ -406,7 +406,7 @@ const MIGRATIONS = [
 
       -- New settings
       INSERT OR IGNORE INTO settings (key, value) VALUES
-        ('smart_notifications', 'true'),
+        ('smart_notifications', 'false'),
         ('notify_categories', 'Primary'),
         ('auto_archive_after_unsubscribe', 'true');
     `,
@@ -919,6 +919,23 @@ export async function runMigrations(): Promise<void> {
     }
     await db.execute(
       "INSERT OR REPLACE INTO settings (key, value) VALUES ('imap_attachment_repair_v1', '1')",
+    );
+  }
+
+  // One-time upgrade: notify for all incoming inbox emails by default (like a real email client).
+  // Users can still re-enable Smart Notifications category filtering in Settings -> Notifications.
+  const notifDefaultFlag = await db.select<{ value: string }[]>(
+    "SELECT value FROM settings WHERE key = 'realtime_notifications_default_v1'",
+  );
+  if (notifDefaultFlag.length === 0) {
+    await db.execute(
+      "INSERT OR REPLACE INTO settings (key, value) VALUES ('smart_notifications', 'false')",
+    );
+    await db.execute(
+      "INSERT OR IGNORE INTO settings (key, value) VALUES ('notifications_enabled', 'true')",
+    );
+    await db.execute(
+      "INSERT OR REPLACE INTO settings (key, value) VALUES ('realtime_notifications_default_v1', '1')",
     );
   }
 }

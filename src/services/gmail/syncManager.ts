@@ -5,13 +5,18 @@ import { getSetting } from "../db/settings";
 import { getThreadCountForAccount, deleteAllThreadsForAccount } from "../db/threads";
 import { deleteAllMessagesForAccount } from "../db/messages";
 import { imapInitialSync, imapDeltaSync } from "../imap/imapSync";
+import { buildImapConfig } from "../imap/imapConfigBuilder";
+import { imapStartIdle, imapStopIdle, imapStopAllIdle } from "../imap/tauriCommands";
 import { clearAllFolderSyncStates } from "../db/folderSyncState";
 import { ensureFreshToken } from "../oauth/oauthTokenManager";
 import { hasCalendarSupport, getCalendarProvider } from "../calendar/providerFactory";
 import { getVisibleCalendars, upsertCalendar, updateCalendarSyncToken } from "../db/calendars";
 import { upsertCalendarEvent, deleteEventByRemoteId } from "../db/calendarEvents";
 
-const SYNC_INTERVAL_MS = 60_000; // 60 seconds — delta syncs are lightweight (single API call when idle)
+const SYNC_INTERVAL_MS = 8_000; // 8 seconds — fast delta polling for Gmail & fallback for IMAP
+const CALENDAR_SYNC_INTERVAL_MS = 5 * 60_000; // 5 minutes — keep email ticks lightweight
+const lastCalendarSyncAt = new Map<string, number>();
+const activeIdleAccounts = new Set<string>();
 
 /** Map IMAP sync phases to the SyncProgress phases the UI understands. */
 function mapImapPhase(phase: string): "labels" | "threads" | "messages" | "done" {
@@ -239,10 +244,15 @@ async function syncAccountInternal(accountId: string): Promise<void> {
     // since those emit progress via statusCallback inside syncImapAccount.
     statusCallback?.(accountId, "done");
 
-    // Sync calendar alongside email (non-blocking — calendar errors don't affect email sync)
-    syncCalendarForAccount(accountId).catch((err) => {
-      console.warn(`[syncManager] Calendar sync error for ${accountId}:`, err);
-    });
+    // Sync calendar at most once every 5 minutes (keeps 6-8s email sync fast and lightweight)
+    const now = Date.now();
+    const lastCalSync = lastCalendarSyncAt.get(accountId) ?? 0;
+    if (now - lastCalSync >= CALENDAR_SYNC_INTERVAL_MS) {
+      lastCalendarSyncAt.set(accountId, now);
+      syncCalendarForAccount(accountId).catch((err) => {
+        console.warn(`[syncManager] Calendar sync error for ${accountId}:`, err);
+      });
+    }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err ?? "Unknown error");
     console.error(`[syncManager] Sync failed for account ${accountId}:`, message);
@@ -300,10 +310,21 @@ export function startBackgroundSync(accountIds: string[], skipImmediateSync = fa
     runSync(accountIds);
   }
 
-  // Periodic sync
+  // Periodic sync (non-piling)
   syncTimer = setInterval(() => {
-    runSync(accountIds);
+    triggerBackgroundSync(accountIds);
   }, SYNC_INTERVAL_MS);
+}
+
+/**
+ * Trigger a background sync only if no sync is currently running so frequent
+ * native heartbeats never queue redundant work.
+ */
+export function triggerBackgroundSync(accountIds: string[]): void {
+  if (syncPromise || accountIds.length === 0) {
+    return;
+  }
+  void runSync(accountIds);
 }
 
 /**
@@ -314,6 +335,55 @@ export function stopBackgroundSync(): void {
     clearInterval(syncTimer);
     syncTimer = null;
   }
+}
+
+/**
+ * Start persistent IMAP IDLE push watchers for all active IMAP accounts so new
+ * emails arrive in <1 second without waiting for the polling interval.
+ */
+export async function startImapIdleWatchers(accountIds: string[]): Promise<void> {
+  const desired = new Set(accountIds);
+
+  // Stop watchers for removed/deactivated accounts
+  for (const existingId of [...activeIdleAccounts]) {
+    if (!desired.has(existingId)) {
+      activeIdleAccounts.delete(existingId);
+      imapStopIdle(existingId).catch(() => {});
+    }
+  }
+
+  for (const id of accountIds) {
+    if (activeIdleAccounts.has(id)) continue;
+    await startImapIdleForAccount(id);
+  }
+}
+
+/**
+ * Start or restart IMAP IDLE for a single IMAP account (e.g., after OAuth2 token refresh).
+ */
+export async function startImapIdleForAccount(accountId: string): Promise<void> {
+  try {
+    const account = await getAccount(accountId);
+    if (!account || account.provider !== "imap" || account.is_active !== 1) return;
+
+    if (account.auth_method === "oauth2") {
+      await ensureFreshToken(account);
+    }
+    const freshAccount = (await getAccount(accountId)) ?? account;
+    const config = buildImapConfig(freshAccount);
+    await imapStartIdle(accountId, config);
+    activeIdleAccounts.add(accountId);
+  } catch (err) {
+    console.warn(`[syncManager] Failed to start IMAP IDLE for ${accountId}:`, err);
+  }
+}
+
+/**
+ * Stop all persistent IMAP IDLE watchers.
+ */
+export function stopImapIdleWatchers(): void {
+  activeIdleAccounts.clear();
+  imapStopAllIdle().catch(() => {});
 }
 
 /**

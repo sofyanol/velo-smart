@@ -343,7 +343,7 @@ export async function deltaSync(
     // Load settings once for the whole sync cycle
     const autoArchiveCategories = await loadAutoArchiveCategories();
     const mutedThreadIds = await getMutedThreadIds(accountId);
-    const smartNotifications = (await getSetting("smart_notifications")) !== "false";
+    const smartNotifications = (await getSetting("smart_notifications")) === "true";
     const notifyCategories = new Set(
       ((await getSetting("notify_categories")) ?? "Primary").split(",").map((s) => s.trim()).filter(Boolean),
     );
@@ -389,13 +389,14 @@ export async function deltaSync(
             if (newInboxMessageIds.has(parsed.id) && !mutedThreadIds.has(threadId)) {
               const fromAddr = parsed.fromAddress ?? undefined;
               if (shouldNotifyForMessage(smartNotifications, notifyCategories, vipSenders, await getThreadCategory(accountId, threadId), fromAddr)) {
-                const sender = parsed.fromName ?? parsed.fromAddress ?? "Unknown";
+                const sender = parsed.fromName || parsed.fromAddress || "New email";
                 queueNewEmailNotification(
                   sender,
                   parsed.subject ?? "",
                   parsed.threadId,
                   accountId,
                   fromAddr,
+                  parsed.snippet,
                 );
               }
             }

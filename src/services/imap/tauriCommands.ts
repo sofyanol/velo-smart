@@ -317,6 +317,28 @@ export async function imapRawFetchDiagnostic(
   return invoke<string>('imap_raw_fetch_diagnostic', { config, folder, uidRange });
 }
 
+/**
+ * Start a persistent IMAP IDLE push watcher on INBOX for an account.
+ * Emits `velo:imap-idle-new-mail` immediately when new mail arrives.
+ */
+export async function imapStartIdle(accountId: string, config: ImapConfig): Promise<void> {
+  return invoke<void>('imap_start_idle', { accountId, config });
+}
+
+/**
+ * Stop the IMAP IDLE watcher for a single account.
+ */
+export async function imapStopIdle(accountId: string): Promise<void> {
+  return invoke<void>('imap_stop_idle', { accountId });
+}
+
+/**
+ * Stop all active IMAP IDLE watchers.
+ */
+export async function imapStopAllIdle(): Promise<void> {
+  return invoke<void>('imap_stop_all_idle');
+}
+
 // ---------- SMTP commands ----------
 
 /**

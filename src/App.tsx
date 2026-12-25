@@ -16,7 +16,11 @@ import { getSetting } from "./services/db/settings";
 import {
   startBackgroundSync,
   stopBackgroundSync,
+  startImapIdleWatchers,
+  startImapIdleForAccount,
+  stopImapIdleWatchers,
   syncAccount,
+  triggerBackgroundSync,
   triggerSync,
   onSyncStatus,
 } from "./services/gmail/syncManager";
@@ -129,7 +133,10 @@ export default function App() {
       triggerQueueFlush();
       const accounts = useAccountStore.getState().accounts;
       const activeIds = accounts.filter((a) => a.isActive).map((a) => a.id);
-      if (activeIds.length > 0) triggerSync(activeIds);
+      if (activeIds.length > 0) {
+        triggerSync(activeIds);
+        void startImapIdleWatchers(activeIds);
+      }
     };
     const handleOffline = () => setOnline(false);
 
@@ -173,9 +180,12 @@ export default function App() {
     };
   }, []);
 
-  // Listen for tray "Check for Mail" button
+  // Listen for tray "Check for Mail", native background sync heartbeats, and IMAP IDLE push events
   useEffect(() => {
-    let unlisten: (() => void) | undefined;
+    let unlistenTray: (() => void) | undefined;
+    let unlistenHeartbeat: (() => void) | undefined;
+    let unlistenIdleNewMail: (() => void) | undefined;
+    let unlistenIdleAuth: (() => void) | undefined;
     import("@tauri-apps/api/event").then(({ listen }) => {
       listen("tray-check-mail", () => {
         const accounts = useAccountStore.getState().accounts;
@@ -183,28 +193,43 @@ export default function App() {
         if (activeIds.length > 0) {
           triggerSync(activeIds);
         }
-      }).then((fn) => { unlisten = fn; });
+      }).then((fn) => { unlistenTray = fn; });
+      listen("velo:background-sync-tick", () => {
+        const accounts = useAccountStore.getState().accounts;
+        const activeIds = accounts.filter((a) => a.isActive).map((a) => a.id);
+        if (activeIds.length > 0) {
+          triggerBackgroundSync(activeIds);
+        }
+      }).then((fn) => { unlistenHeartbeat = fn; });
+      listen<{ accountId: string; folder: string }>("velo:imap-idle-new-mail", (event) => {
+        const { accountId } = event.payload;
+        if (accountId) {
+          void syncAccount(accountId);
+        }
+      }).then((fn) => { unlistenIdleNewMail = fn; });
+      listen<{ accountId: string }>("velo:imap-idle-auth-expired", (event) => {
+        const { accountId } = event.payload;
+        if (accountId) {
+          void startImapIdleForAccount(accountId);
+        }
+      }).then((fn) => { unlistenIdleAuth = fn; });
     });
-    return () => { unlisten?.(); };
+    return () => {
+      unlistenTray?.();
+      unlistenHeartbeat?.();
+      unlistenIdleNewMail?.();
+      unlistenIdleAuth?.();
+    };
   }, []);
 
-  // Smart Verification Capture events (safe link confirmation & native toast notifications)
+  // Smart Verification Capture events (safe link confirmation only — no OS toast popup)
   useEffect(() => {
     let cleanupOtp: (() => void) | undefined;
-    let cleanupToast: (() => void) | undefined;
     subscribeOtpEvents({ onReviewLink: setOtpLinkConfirm }).then((fn) => {
       cleanupOtp = fn;
     });
-    import("@tauri-apps/api/event").then(({ listen }) => {
-      listen<{ title: string; body: string }>("otp:toast", (ev) => {
-        import("@tauri-apps/plugin-notification").then(({ sendNotification }) => {
-          sendNotification({ title: ev.payload.title, body: ev.payload.body });
-        }).catch(() => {});
-      }).then((fn) => { cleanupToast = fn; });
-    });
     return () => {
       cleanupOtp?.();
-      cleanupToast?.();
     };
   }, []);
 
@@ -346,9 +371,10 @@ export default function App() {
           }
         }
 
-        // Start background sync for active accounts
+        // Start background sync and real-time IMAP IDLE watchers for active accounts
         if (activeIds.length > 0) {
           startBackgroundSync(activeIds);
+          void startImapIdleWatchers(activeIds);
         }
 
         // Start snooze, scheduled send, follow-up, bundle, and queue checkers
@@ -391,6 +417,7 @@ export default function App() {
 
     return () => {
       stopBackgroundSync();
+      stopImapIdleWatchers();
       stopSnoozeChecker();
       stopScheduledSendChecker();
       stopFollowUpChecker();
@@ -543,10 +570,11 @@ export default function App() {
       }
     }
 
-    // Restart background sync for all accounts, but skip the immediate run
+    // Restart background sync and IMAP IDLE watchers for all accounts, but skip the immediate run
     // since we already triggered the new account's sync above.
     const activeIds = mapped.filter((a) => a.isActive).map((a) => a.id);
     startBackgroundSync(activeIds, true);
+    void startImapIdleWatchers(activeIds);
   }, []);
 
   if (!initialized) {

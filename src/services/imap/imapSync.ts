@@ -15,9 +15,17 @@ import {
   getSyncableFolders,
 } from "./folderMapper";
 import type { ParsedMessage, ParsedAttachment } from "../gmail/messageParser";
+import { handleIncomingEmailForOtp } from "@/otp-capture/bridge";
+import {
+  shouldNotifyForMessage,
+  queueNewEmailNotification,
+} from "../notifications/notificationManager";
+import { getSetting } from "../db/settings";
+import { getThreadCategory } from "../db/threadCategories";
+import { getVipSenders } from "../db/notificationVips";
 import type { SyncResult } from "../email/types";
 import { upsertMessage, updateMessageThreadIds } from "../db/messages";
-import { upsertThread, setThreadLabels, deleteThread } from "../db/threads";
+import { upsertThread, setThreadLabels, deleteThread, getMutedThreadIds } from "../db/threads";
 import { upsertAttachment } from "../db/attachments";
 import { getAccount, updateAccountSyncState } from "../db/accounts";
 import { withTransaction } from "../db/connection";
@@ -1077,6 +1085,48 @@ export async function imapDeltaSync(accountId: string, daysBack = 365): Promise<
     allImapMsgs,
     labelsByRfcId,
   );
+
+  // Desktop notifications + Smart Verification Capture for new unread INBOX messages
+  const mutedThreadIds = await getMutedThreadIds(accountId);
+  const smartNotifications = (await getSetting("smart_notifications")) === "true";
+  const notifyCategories = new Set(
+    ((await getSetting("notify_categories")) ?? "Primary")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean),
+  );
+  const vipSenders = smartNotifications ? await getVipSenders(accountId) : new Set<string>();
+
+  for (const msg of storedMessages) {
+    if (!msg.isRead && msg.labelIds.includes("INBOX")) {
+      if (!mutedThreadIds.has(msg.threadId)) {
+        const fromAddr = msg.fromAddress ?? undefined;
+        const category = smartNotifications
+          ? await getThreadCategory(accountId, msg.threadId)
+          : null;
+        if (shouldNotifyForMessage(smartNotifications, notifyCategories, vipSenders, category, fromAddr)) {
+          const sender = msg.fromName || msg.fromAddress || "New email";
+          queueNewEmailNotification(
+            sender,
+            msg.subject ?? "",
+            msg.threadId,
+            accountId,
+            fromAddr,
+            msg.snippet,
+          );
+        }
+      }
+
+      handleIncomingEmailForOtp({
+        id: msg.id,
+        senderName: msg.fromName ?? "",
+        senderEmail: msg.fromAddress ?? "",
+        subject: msg.subject ?? "",
+        textBody: msg.bodyText,
+        htmlBody: msg.bodyHtml,
+      });
+    }
+  }
 
   // Update sync state timestamp
   await updateAccountSyncState(accountId, `imap-synced-${Date.now()}`);
